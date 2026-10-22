@@ -1,4 +1,6 @@
-# Analyse des logs d'accès - Documentation
+# Analyse forensique de logs d'accès Apache
+
+Python et Bash. Investigation d'accès suspects à des données sensibles dans un log Apache, puis outil générique de statistiques de logs. Exercice de cours (M2), le log analysé n'est pas publié.
 
 ## Vue d'ensemble
 
@@ -21,28 +23,22 @@ Ce projet analyse un fichier de log Apache compressé (`copie_access.log.gz`) po
 
 ### Scripts Bash
 
-3. **`script1.sh`** - Script bash d'analyse générale
+3. **`script1.sh`** - Script bash d'analyse générale de logs Apache non compressés
     - Entrées :
-      - Si un fichier est fourni en argument : lecture de ce fichier.
-      - Si une chaîne est fournie : filtre sur les fichiers dans /var/log/SERVEUR contenant cette chaîne.
-      - Si rien n'est indiqué : agrégation des fichiers `access.log*` dans le répertoire cible.
-    - Option pour indiquer le répertoire parent dans /var/log : `-d|--dir <SERVEUR>` (par défaut `/var/log/SERVEUR`).
+      - `-f <fichier>` : analyse d'un seul fichier.
+      - Sinon : tous les fichiers de `-d <répertoire>` (par défaut `/var/log/SERVEUR`) dont le nom contient `-s <motif>` (par défaut `access.log`).
     - Options de traitement (activables individuellement) :
-      - `--weekly-count` : comptage des requêtes par semaine — extraction de la date et conversion en numéro de semaine (voir docs Python datetime / `date` en bash).
-      - `--methods` : recensement et fréquence des méthodes HTTP utilisées.
-      - `--illegit-count` : comptage des requêtes utilisant des méthodes considérées illégitimes et calcul de la part de ces requêtes sur l'ensemble.
-      - `--weekly-illegit` : estimation de la part de requêtes illégitimes par semaine (heuristique configurable : méthode HTTP, pattern de ressources, codes de statut, type de requêtes…).
-      - `--identify-ips` : identification (et optionnellement résolution DNS) des IPs à l'origine des requêtes illégitimes, avec comptes et timestamps.
-      - `--referrers` : extraction des referers externes et comptage ; option de classification/agrégation (ex. factorisation, regroupement par domaine).
-    - Comportement de sortie :
-      - Génère des fichiers d'analyse dans `bash_analysis/` (formats CSV/JSON sommaires).
-      - Utilise des outils standards : `zcat`/`gzcat`, `grep`, `awk`, `sed`, `sort`, `uniq`, `date` (pour le calcul des semaines), et `host`/`nslookup` si résolution DNS demandée.
-    - Exemples d'utilisation :
-      - ./script1.sh -d SERVEUR --weekly-count --methods
-      - ./script1.sh "2025-11-03" --illegit-count --identify-ips
-    - Notes :
-      - Les règles définissant une "requête illégitime" sont paramétrables (fichier de configuration ou options) ; documenter ces règles pour reproductibilité.
-      - Pour des analyses complexes (conversion de formats de date, clustering de referers), le script peut exporter des jeux de données réutilisables par des outils Python/R.
+      - `-w` : nombre de requêtes par semaine (numéro de semaine ISO via `date +%V`).
+      - `-m` : fréquence des méthodes HTTP.
+      - `-i` : part des requêtes dont la méthode n'est pas une méthode HTTP valide (GET, POST, PUT, DELETE, HEAD, OPTIONS, PATCH, TRACE).
+      - `-t` : requêtes illégitimes par semaine.
+      - `-r` : résolution DNS (`host`) des IP à l'origine de requêtes illégitimes.
+      - `-e` : les 10 referers externes les plus fréquents.
+    - Sortie : résultats affichés dans le terminal, fichier par fichier.
+    - Outils : `awk`, `grep`, `sort`, `uniq`, `date`, `host`.
+    - Exemples :
+      - `./script1.sh -f access.log -w -m`
+      - `./script1.sh -d SERVEUR -i -r`
 
 ## Fichiers de résultats JSON
 
@@ -101,8 +97,8 @@ python generate_report.py
 # Rendre le script exécutable
 chmod +x script1.sh
 
-# Exécuter l'analyse (sur un système Unix/Linux avec zcat)
-./script1.sh
+# Exemple : méthodes HTTP et requêtes par semaine d'un fichier
+./script1.sh -f access.log -w -m
 ```
 
 ## Interprétation des résultats
